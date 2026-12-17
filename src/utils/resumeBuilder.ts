@@ -20,7 +20,7 @@ const ROLE_SKILL_BRIDGES: Record<string, { headline: string; bridgeSkills: strin
       '7+ years on the ground in Kolwezi & Lubumbashi directing mining engineering and civil project warehouses, import container unloading, critical spares, and ERP-reconciled storehouse accountability.',
   },
   'zambia-fqm-scm': {
-    headline: 'Supply Chain & Procurement Manager — Copperbelt Mining & Cross-Border Logistics',
+    headline: 'Procurement & Logistics Officer / Copperbelt Mining Supply Chain (Kalumbila)',
     bridgeSkills: [
       'Strategic Sourcing & Commercial Negotiation',
       'SADC / Zambia-DRC Corridor & Customs Logistics',
@@ -59,30 +59,30 @@ const ROLE_SKILL_BRIDGES: Record<string, { headline: string; bridgeSkills: strin
       'Direct hands-on experience managing Kolwezi import container clearing, India-to-DRC export scheduling (EPM), and heavy drilling/diesel machinery spare parts inventories.',
   },
   'tz-tembo-wh': {
-    headline: 'Mining & Industrial Warehouse Manager (Chemicals, Tools & Spares — Tanzania)',
+    headline: 'Head of Entity, Logistics & Cross-Border Container Operations (Dar es Salaam, Tanzania)',
     bridgeSkills: [
-      'Swahili & English Bilingual Warehouse Leadership',
-      'Port-to-Site Logistics & Container Unloading',
-      'FIFO/FEFO Chemical, Tool & Heavy Spares Control',
+      'Swahili & English Bilingual Logistics Leadership',
+      'India–Africa Export/Import Container Operations',
+      'Port-to-Site Clearing, Dispatch & EPM Tracking',
       'Stock Audits, Layout Optimization & Loss Prevention',
       'ISO Documentation & Workplace HSE Compliance',
       'Cross-ERP Inventory Control (MS NAV / Oracle / Tally)',
     ],
     focusSummary:
-      '11+ years combined Africa warehouse leadership across DRC and East Africa with conversational Swahili, strict FIFO/FEFO chemical & spares governance, and port-corridor dispatch expertise.',
+      '11+ years combined Africa logistics and warehouse leadership across DRC and East Africa with conversational Swahili, India–Africa container corridor management, and port dispatch expertise.',
   },
   'zm-precision-kitwe': {
-    headline: 'Warehouse & Cross-Border Copperbelt Logistics Manager (Kitwe / Zambia)',
+    headline: 'Strategic Procurement Manager — Heavy Industrial & Cement Operations (Ndola, Zambia)',
     bridgeSkills: [
-      'Copperbelt Cross-Border Reverse Logistics & Customs',
-      'Factory Release, Freight & Warehouse Receipt Tracking',
-      'Heavy Mining Equipment & Spare Parts Inventory',
-      'Physical-to-ERP Reconciliation & KPI Reporting',
-      'Vendor Evaluation & Commercial Negotiation',
-      'HSE & Equipment Inspection Work Orders',
+      'Concrete, Cement & Heavy Industrial Procurement',
+      'ABC Vendor Classification & Supplier Evaluation',
+      'Commercial Negotiation, Cost Analysis & Cost Control',
+      'Copperbelt Cross-Border Logistics & Customs',
+      'Cross-ERP Fluency (Oracle E-Biz / MS NAV -> SAP)',
+      'HSE Compliance & KPI Reporting',
     ],
     focusSummary:
-      '7 years directing DRC Copperbelt warehouse receipt, container unloading, and cross-border dispatch adjacent to Zambia, paired with 4 years East Africa branch & spares logistics.',
+      '7 years directing DRC Copperbelt procurement & logistics adjacent to Zambia plus deep India concrete/heavy machinery PPIC leadership (Shivam Concrete & Columbia Pakona).',
   },
   'za-orica-wh': {
     headline: 'Regional Warehouse & Distribution Operations Manager (Africa Supply Chain)',
@@ -98,17 +98,17 @@ const ROLE_SKILL_BRIDGES: Record<string, { headline: string; bridgeSkills: strin
       '11+ years leading multi-country African warehousing and cross-border import distribution across DRC, Uganda, and South Sudan alongside 15 years in Indian industrial PPIC.',
   },
   'ug-kampala-mfg': {
-    headline: 'Warehouse & Distribution Manager — Manufacturing & Heavy Imports (Kampala, Uganda)',
+    headline: 'Distribution & Warehouse Operations Manager — FMCG & Fleet (Tanzania)',
     bridgeSkills: [
-      '4 Years Prior Kampala HQ & Multi-Branch Leadership',
-      'Lister Petter Diesel, Machinery & FMCG SKU Control',
-      'UK / China / India Import Container Planning',
+      'Multi-Branch FMCG Distribution (5 Regional Branches)',
+      'Food & Non-Food FIFO/FEFO Warehouse Standards',
+      'Fleet Dispatch, Route & Branch Stock Accountability',
       'Tally ERP 9.2 Inventory & Microsoft Dynamics NAV',
       'English & Swahili Team Management',
-      'FIFO/FEFO Compliance & Fabrication Workshop Support',
+      'Loss Prevention, Security & Layout Optimization',
     ],
     focusSummary:
-      'Proven Kampala Branch & Warehouse Manager (Agricol Boutique Ltd., 2005–2009) returning with 7 additional years of senior DRC mining & civil supply chain leadership.',
+      'Proven East Africa multi-branch Distribution & Warehouse Manager (Agricol Boutique Ltd., Kampala & regional branches) plus Group Jambo FIFO warehousing and 7 years DRC supply chain leadership.',
   },
   'in-ril-blr': {
     headline: 'Enterprise Warehouse Manager — Fulfillment, OMS/WMS & 3PL Operations',
@@ -189,7 +189,7 @@ const ROLE_SKILL_BRIDGES: Record<string, { headline: string; bridgeSkills: strin
       '26 years managing plant stores, QC inspection coordination, ISO documentation, and FIFO/FEFO inventory integrity, backed by Vadodara engineering roots.',
   },
   'in-solex-vadodara': {
-    headline: 'Manager – Stores & Factory Inventory Operations (Vadodara / Gujarat)',
+    headline: 'Assistant Manager / Manager – Warehouse Operations (Halol, Vadodara)',
     bridgeSkills: [
       'Electrical Consumables, Mechanical & Production Stores',
       'Material Receipt, Inspection, Preservation & Issuance',
@@ -199,20 +199,20 @@ const ROLE_SKILL_BRIDGES: Record<string, { headline: string; bridgeSkills: strin
       'Vadodara Industrial Corridor Permanent Resident',
     ],
     focusSummary:
-      'Extensive experience handling electrical consumables, production kitting, and ISO-compliant engineering stores in Vadodara and international EPCM operations.',
+      'Extensive experience handling industrial stores, material kitting, and ISO-compliant engineering warehouses in Vadodara and international EPCM operations.',
   },
   'in-ir-ahmedabad': {
-    headline: 'Material Project Manager — Lean MRP, Compressors & Heavy Machinery (Gujarat)',
+    headline: 'Warehouse & Stores Lead — GRN, FIFO & Electrical Systems (Sanand, Ahmedabad)',
     bridgeSkills: [
-      'Diploma Mechanical Engineering + Heavy Machinery Spares',
-      'PPIC, MRP & Purchase/Work-Under-Processing Control',
-      'Diesel Engines, Electric Motors & Industrial Equipment',
-      'Inventory Turnover Optimization & Dead-Stock Reduction',
+      'Diploma Mechanical Engineering + Electrical Spares',
+      'Material Inward/Outward, GRN & FIFO/FEFO',
+      'Electric Motors & Industrial Equipment Handling',
+      'Inventory Accuracy & Dead-Stock Reduction',
       'ISO 9001, Calibration Records & TPI Coordination',
-      'ABC Vendor Development & Strategic Cost Control',
+      'Oracle E-Biz, MS Dynamics NAV & Tally ERP 9.2',
     ],
     focusSummary:
-      '15 years in Gujarat heavy engineering PPIC/materials management (pressure vessels, concrete machinery) plus 11 years leading international machinery & mining supply chains.',
+      '15 years in Gujarat heavy engineering PPIC/stores plus 11 years leading international machinery & electrical consumables warehousing.',
   },
 };
 
