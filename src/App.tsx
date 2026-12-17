@@ -38,8 +38,17 @@ import {
   getSkillBridgeForJob,
   type LocalContactInfo,
 } from './utils/resumeBuilder';
+import { MyApplicationsModule } from './components/MyApplicationsModule';
+import type { ApplicationRecord, DetailedApplicationStatus } from './types/applications';
+import {
+  computeDashboardStats,
+  loadApplicationsFromStorage,
+  MY_APPLICATIONS_STORAGE_KEY,
+  transitionApplicationStatus,
+} from './utils/applicationStore';
 
 type MainTab =
+  | 'my-applications'
   | 'opportunities'
   | 'salary'
   | 'visa'
@@ -86,6 +95,69 @@ export function App() {
     }
   });
 
+  const [myApplications, setMyApplications] = useState<ApplicationRecord[]>(() =>
+    loadApplicationsFromStorage()
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MY_APPLICATIONS_STORAGE_KEY, JSON.stringify(myApplications));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [myApplications]);
+
+  const handleTransitionMyAppStatus = (
+    appId: string,
+    newStatus: DetailedApplicationStatus,
+    options: {
+      note?: string;
+      referenceNumber?: string;
+      confirmationEvidence?: string;
+      submissionDate?: string;
+      verified?: boolean;
+    }
+  ) => {
+    setMyApplications((prev) =>
+      prev.map((rec) => (rec.appId === appId ? transitionApplicationStatus(rec, newStatus, options) : rec))
+    );
+  };
+
+  const handleUpdateMyAppFields = (
+    appId: string,
+    patch: Partial<ApplicationRecord>,
+    timelineLog?: string
+  ) => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const ts = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+    setMyApplications((prev) =>
+      prev.map((rec) => {
+        if (rec.appId !== appId) return rec;
+        const nextTimeline = timelineLog
+          ? [
+              ...rec.timeline,
+              {
+                id: `${rec.appId}-evt-${rec.timeline.length + 1}`,
+                type: 'Follow-up logged' as const,
+                timestamp: ts,
+                title: 'Manual Communication / Update Logged',
+                details: timelineLog,
+                verified: false,
+              },
+            ]
+          : rec.timeline;
+        return {
+          ...rec,
+          ...patch,
+          timeline: nextTimeline,
+          lastUpdatedAt: ts,
+        };
+      })
+    );
+  };
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appTracker));
@@ -127,6 +199,31 @@ export function App() {
         },
       };
     });
+
+    setMyApplications((prev) =>
+      prev.map((rec) => {
+        if (rec.jobId !== jobId) return rec;
+        let updated = rec;
+        if (patch.status) {
+          const mapped: DetailedApplicationStatus =
+            patch.status === 'Submitted'
+              ? 'Submitted — Awaiting Confirmation'
+              : patch.status === 'Interview Stage'
+              ? 'Interview Scheduled'
+              : patch.status === 'Archived'
+              ? 'Withdrawn'
+              : 'Awaiting Approval';
+          updated = transitionApplicationStatus(updated, mapped, {
+            referenceNumber: patch.referenceId ?? updated.referenceNumber,
+          });
+        }
+        return {
+          ...updated,
+          referenceNumber: patch.referenceId !== undefined ? patch.referenceId : updated.referenceNumber,
+          notesAndRemarks: patch.notes !== undefined ? patch.notes : updated.notesAndRemarks,
+        };
+      })
+    );
   };
 
   const filteredJobs = useMemo(() => {
@@ -153,6 +250,8 @@ export function App() {
     });
   }, [quickFilter, classFilter, searchQuery]);
 
+  const myAppStats = useMemo(() => computeDashboardStats(myApplications), [myApplications]);
+
   const stats = useMemo(() => {
     const total = JOB_OPPORTUNITIES.length;
     const africa = JOB_OPPORTUNITIES.filter((j) => j.market === 'Africa').length;
@@ -161,11 +260,9 @@ export function App() {
     const classAB = JOB_OPPORTUNITIES.filter(
       (j) => j.benchmarkClass === 'A' || j.benchmarkClass === 'B'
     ).length;
-    const submitted = JOB_OPPORTUNITIES.filter(
-      (j) => getJobStatus(j) === 'Submitted' || getJobStatus(j) === 'Interview Stage'
-    ).length;
+    const submitted = myAppStats.submittedSuccess;
     return { total, africa, india, drc, classAB, submitted };
-  }, [appTracker]);
+  }, [myAppStats]);
 
   const copyText = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -310,7 +407,13 @@ export function App() {
             className={`nav-btn ${activeTab === 'opportunities' ? 'active' : ''}`}
             onClick={() => setActiveTab('opportunities')}
           >
-            <Briefcase size={16} /> All Jobs & Comparison Matrix
+            <Briefcase size={16} /> All Jobs &amp; Comparison Matrix
+          </button>
+          <button
+            className={`nav-btn ${activeTab === 'my-applications' ? 'active' : ''}`}
+            onClick={() => setActiveTab('my-applications')}
+          >
+            <ClipboardCheck size={16} /> My Applications ({myAppStats.submittedSuccess}/{myApplications.length})
           </button>
           <button
             className={`nav-btn ${activeTab === 'salary' ? 'active' : ''}`}
@@ -358,6 +461,15 @@ export function App() {
               entered below stay strictly inside your local browser (`localStorage`).
             </div>
           </div>
+
+          {/* TAB 0: MY APPLICATIONS MODULE */}
+          {activeTab === 'my-applications' && (
+            <MyApplicationsModule
+              records={myApplications}
+              onTransitionStatus={handleTransitionMyAppStatus}
+              onUpdateFields={handleUpdateMyAppFields}
+            />
+          )}
 
           {/* TAB 1: OPPORTUNITIES & COMPARISON MATRIX */}
           {activeTab === 'opportunities' && (
