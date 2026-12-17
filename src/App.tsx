@@ -76,6 +76,9 @@ export function App() {
   const [selectedJob, setSelectedJob] = useState<JobOpportunity | null>(null);
   const [drawerSection, setDrawerSection] = useState<'overview' | 'resume' | 'cover'>('overview');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [displayCurrency, setDisplayCurrency] = useState<'USD' | 'INR'>('USD');
+  const [syncCopied, setSyncCopied] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const [contactInfo, setContactInfo] = useState<LocalContactInfo>(() => {
     try {
@@ -106,6 +109,88 @@ export function App() {
       // Ignore storage quota issues
     }
   }, [myApplications]);
+
+  // Hydrate shared state if opened via #sync=... link
+  useEffect(() => {
+    try {
+      const hash = window.location.hash;
+      if (!hash.startsWith('#sync=')) return;
+      const encoded = decodeURIComponent(hash.slice(6));
+      const jsonStr = decodeURIComponent(escape(atob(encoded)));
+      const compact: Array<{
+        j: string;
+        s: DetailedApplicationStatus;
+        r?: string;
+        d?: string;
+        f?: string;
+        n?: string;
+        resp?: boolean;
+      }> = JSON.parse(jsonStr);
+      if (!Array.isArray(compact)) return;
+      setMyApplications((prev) =>
+        prev.map((rec) => {
+          const match = compact.find((c) => c.j === rec.jobId);
+          if (!match) return rec;
+          let updated = rec;
+          if (match.s !== rec.status) {
+            updated = transitionApplicationStatus(rec, match.s, {
+              referenceNumber: match.r ?? rec.referenceNumber,
+              submissionDate: match.d ?? rec.submissionDate,
+              note: 'Imported via cross-device CareerPath Sync Link.',
+              verified: Boolean(match.r),
+            });
+          }
+          return {
+            ...updated,
+            referenceNumber: match.r ?? updated.referenceNumber,
+            submissionDate: match.d ?? updated.submissionDate,
+            nextFollowUpDate: match.f ?? updated.nextFollowUpDate,
+            notesAndRemarks: match.n ?? updated.notesAndRemarks,
+            responseReceived: match.resp ?? updated.responseReceived,
+          };
+        })
+      );
+      setSyncNotice(`Synced ${compact.length} application updates from shared link.`);
+      setActiveTab('my-applications');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      // Ignore malformed sync hashes
+    }
+  }, []);
+
+  const handleCopySyncLink = () => {
+    try {
+      const changed = myApplications
+        .filter(
+          (r) =>
+            r.status !== 'Awaiting Approval' ||
+            Boolean(r.referenceNumber) ||
+            Boolean(r.nextFollowUpDate) ||
+            Boolean(r.notesAndRemarks) ||
+            r.responseReceived
+        )
+        .map((r) => ({
+          j: r.jobId,
+          s: r.status,
+          r: r.referenceNumber || undefined,
+          d: r.submissionDate || undefined,
+          f: r.nextFollowUpDate || undefined,
+          n: r.notesAndRemarks || undefined,
+          resp: r.responseReceived || undefined,
+        }));
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(changed))));
+      const base = `${window.location.origin}${window.location.pathname}`;
+      navigator.clipboard.writeText(`${base}#sync=${encodeURIComponent(encoded)}`);
+      setSyncCopied(true);
+      setTimeout(() => setSyncCopied(false), 2500);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleAddCustomRecord = (rec: ApplicationRecord) => {
+    setMyApplications((prev) => [rec, ...prev]);
+  };
 
   const handleTransitionMyAppStatus = (
     appId: string,
@@ -367,10 +452,34 @@ export function App() {
             </div>
 
             <div className="benchmark-card">
-              <div className="label">Previous DRC Compensation Benchmark (MES)</div>
-              <div className="value">$3,200 / mo ($38,400 / yr)</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div className="label">Previous DRC Benchmark (MES)</div>
+                <div style={{ display: 'inline-flex', background: 'rgba(15,23,42,0.55)', borderRadius: 6, padding: 2 }}>
+                  {(['USD', 'INR'] as const).map((cur) => (
+                    <button
+                      key={cur}
+                      onClick={() => setDisplayCurrency(cur)}
+                      style={{
+                        border: 0,
+                        borderRadius: 4,
+                        padding: '3px 8px',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: displayCurrency === cur ? '#0284c7' : 'transparent',
+                        color: '#ffffff',
+                      }}
+                    >
+                      {cur}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="value">
+                {displayCurrency === 'USD' ? '$3,200 / mo ($38,400 / yr)' : '₹2,95,360 / mo (₹35.44 LPA)'}
+              </div>
               <div className="sub">
-                $2,700 Base + $500 Non-Guaranteed Grant • ≈ ₹35.44 LPA @ ₹{EXCHANGE_RATES_DEC_2026.ratesPerUSD.INR}/USD ({EXCHANGE_RATES_DEC_2026.asOfDate})
+                $2,700 Base + $500 Non-Guaranteed Grant • FX: 1 USD = ₹{EXCHANGE_RATES_DEC_2026.ratesPerUSD.INR} ({EXCHANGE_RATES_DEC_2026.asOfDate})
               </div>
             </div>
           </div>
@@ -462,12 +571,23 @@ export function App() {
             </div>
           </div>
 
+          {syncNotice && (
+            <div className="notice-banner" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', color: '#065f46' }}>
+              <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>{syncNotice}</div>
+            </div>
+          )}
+
           {/* TAB 0: MY APPLICATIONS MODULE */}
           {activeTab === 'my-applications' && (
             <MyApplicationsModule
               records={myApplications}
+              displayCurrency={displayCurrency}
               onTransitionStatus={handleTransitionMyAppStatus}
               onUpdateFields={handleUpdateMyAppFields}
+              onAddCustomRecord={handleAddCustomRecord}
+              onCopySyncLink={handleCopySyncLink}
+              syncCopied={syncCopied}
             />
           )}
 

@@ -564,3 +564,31 @@ table.data-table tbody tr:hover {
   background: #d97706;
 }
 
+/* Compact responsive table fit for 1280px screens */
+table.data-table.compact-table th,
+table.data-table.compact-table td {
+  padding: 10px 9px;
+  font-size: 12.5px;
+  word-break: break-word;
+}
+
+.urgent-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.urgent-card {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 11px 13px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.urgent-card:hover {
+  transform: translateY(-1px);
+}
+
+

@@ -16,10 +16,13 @@ import {
   History,
   Lock,
   MessageSquarePlus,
+  PlusCircle,
   Printer,
   Search,
+  Share2,
   ShieldAlert,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { EXCHANGE_RATES_DEC_2026 } from '../data/careerData';
 import {
@@ -27,7 +30,11 @@ import {
   type ApplicationRecord,
   type DetailedApplicationStatus,
 } from '../types/applications';
-import { computeDashboardStats, isSubmittedOrBeyond } from '../utils/applicationStore';
+import {
+  computeDashboardStats,
+  createCustomApplicationRecord,
+  isSubmittedOrBeyond,
+} from '../utils/applicationStore';
 import {
   exportApplicationsCSV,
   exportApplicationsExcel,
@@ -36,6 +43,7 @@ import {
 
 interface MyApplicationsModuleProps {
   records: ApplicationRecord[];
+  displayCurrency: 'USD' | 'INR';
   onTransitionStatus: (
     appId: string,
     newStatus: DetailedApplicationStatus,
@@ -48,17 +56,42 @@ interface MyApplicationsModuleProps {
     }
   ) => void;
   onUpdateFields: (appId: string, patch: Partial<ApplicationRecord>, timelineLog?: string) => void;
+  onAddCustomRecord: (rec: ApplicationRecord) => void;
+  onCopySyncLink: () => void;
+  syncCopied: boolean;
 }
 
 type SortKey = 'latest' | 'oldest' | 'salary-desc' | 'salary-asc' | 'status';
 
 export function MyApplicationsModule({
   records,
+  displayCurrency,
   onTransitionStatus,
   onUpdateFields,
+  onAddCustomRecord,
+  onCopySyncLink,
+  syncCopied,
 }: MyApplicationsModuleProps) {
   const [subView, setSubView] = useState<'history' | 'analytics'>('history');
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [customError, setCustomError] = useState<string | null>(null);
+  const [customForm, setCustomForm] = useState({
+    company: '',
+    designation: '',
+    country: 'DRC',
+    market: 'Africa' as 'India' | 'Africa',
+    location: '',
+    industry: 'Mining & Metals',
+    advertisedSalaryOriginal: '',
+    totalMonthlyUSD: 3200,
+    salaryDisclosed: false,
+    officialApplicationUrl: '',
+    applicationDeadline: '',
+    status: 'Awaiting Approval' as DetailedApplicationStatus,
+    referenceNumber: '',
+    notesAndRemarks: '',
+  });
 
   // Filters
   const [searchText, setSearchText] = useState('');
@@ -148,6 +181,29 @@ export function MyApplicationsModule({
       .slice()
       .sort((a, b) => (a.nextFollowUpDate || a.interviewDate).localeCompare(b.nextFollowUpDate || b.interviewDate));
   }, [records]);
+
+  const urgentDeadlines = useMemo(() => {
+    return records
+      .filter((r) => /Dec\s+2026/i.test(r.applicationDeadline) && !isSubmittedOrBeyond(r.status))
+      .map((r) => {
+        const parsed = new Date(r.applicationDeadline);
+        const now = new Date('2026-12-17T00:00:00');
+        const daysLeft = Number.isNaN(parsed.getTime())
+          ? 14
+          : Math.max(0, Math.ceil((parsed.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+        return { record: r, daysLeft };
+      })
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+  }, [records]);
+
+  const formatNormalizedPay = (usdMonthly: number) => {
+    if (displayCurrency === 'INR') {
+      const inrMo = Math.round(usdMonthly * EXCHANGE_RATES_DEC_2026.ratesPerUSD.INR);
+      const lpa = ((inrMo * 12) / 100000).toFixed(2);
+      return `₹${inrMo.toLocaleString()}/mo (₹${lpa} LPA)`;
+    }
+    return `$${usdMonthly.toLocaleString()}/mo`;
+  };
 
   const analytics = useMemo(() => {
     const submitted = records.filter((r) => isSubmittedOrBeyond(r.status));
@@ -666,6 +722,27 @@ export function MyApplicationsModule({
           </div>
         </div>
 
+        {/* 3.5 INTERVIEW PREP & NEGOTIATION BRIEF */}
+        <div className="card" style={{ background: '#f0f9ff', borderColor: '#bae6fd' }}>
+          <h3 className="section-title" style={{ color: '#0c4a6e' }}>
+            Interview &amp; Compensation Negotiation Brief ({rec.company})
+          </h3>
+          <div style={{ fontSize: 13, display: 'grid', gap: 6, marginTop: 8, color: '#0f172a' }}>
+            <div>
+              <strong>1. Qualification Bridge:</strong> Frame <em>Diploma in Mechanical Engineering (TEB Gujarat) + 26+ years hands-on PPIC, Mining &amp; Civil EPCM leadership</em> as senior operational equivalency to Bachelor&apos;s-level requirements.
+            </div>
+            <div>
+              <strong>2. ERP &amp; Traceability Positioning:</strong> Highlight Oracle E-Business Suite, Microsoft Dynamics NAV, Odoo, Tactive, Tally ERP 9.2, and EPM ledger tracking as rapid-onboarding readiness for SAP MM/EWM — never claim blockchain software coding.
+            </div>
+            <div>
+              <strong>3. Compensation Anchor:</strong>{' '}
+              {rec.market === 'Africa'
+                ? `Anchor against previous DRC total compensation ($2,700 base + $500 grant = $3,200/mo) and confirm camp housing, food, medical evacuation, annual flights, and local tax/work-permit sponsorship.`
+                : `For India, compare net take-home under New Tax Regime FY 2026–27 (~6.5% at ₹15L, ~12.8% at ₹25L) plus Vadodara/Gujarat family stability vs. DRC expat cost & permit cycles.`}
+            </div>
+          </div>
+        </div>
+
         {/* 4. VISUAL APPLICATION TIMELINE & STATUS AUDIT */}
         <div className="grid-2">
           <div className="card">
@@ -757,17 +834,55 @@ export function MyApplicationsModule({
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-accent" onClick={() => { setCustomError(null); setShowAddModal(true); }}>
+            <PlusCircle size={14} /> Log New Application
+          </button>
+          <button className="btn" onClick={onCopySyncLink} title="Share live status updates with father via WhatsApp/URL">
+            <Share2 size={14} /> {syncCopied ? 'Sync Link Copied!' : 'Copy Sync Link'}
+          </button>
           <button className="btn" onClick={() => exportApplicationsExcel(filteredRecords)}>
-            <FileSpreadsheet size={14} /> Export Excel (.xls)
+            <FileSpreadsheet size={14} /> Excel (.xls)
           </button>
           <button className="btn" onClick={() => exportApplicationsCSV(filteredRecords)}>
-            <Download size={14} /> Export CSV
+            <Download size={14} /> CSV
           </button>
           <button className="btn btn-primary" onClick={() => exportApplicationsPDF(filteredRecords)}>
-            <Printer size={14} /> Export PDF Report
+            <Printer size={14} /> PDF Report
           </button>
         </div>
       </div>
+
+      {/* URGENT DEADLINES & ACTION CENTER */}
+      {urgentDeadlines.length > 0 && (
+        <div className="card" style={{ borderColor: '#fdba74', background: '#fffaf0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+            <h3 className="section-title" style={{ color: '#9a3412', marginBottom: 0 }}>
+              Urgent Closing Deadlines — Action Required ({urgentDeadlines.length})
+            </h3>
+            <span style={{ fontSize: 12, color: '#9a3412', fontWeight: 600 }}>
+              Click any card to open submission packet &amp; portal link
+            </span>
+          </div>
+          <div className="urgent-strip">
+            {urgentDeadlines.map(({ record, daysLeft }) => (
+              <div
+                className="urgent-card"
+                key={record.appId}
+                onClick={() => openDetailRecord(record)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span className="badge badge-D">{daysLeft}d left • {record.applicationDeadline}</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: '#047857' }}>
+                    {formatNormalizedPay(record.totalMonthlyUSD)}
+                  </span>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 13.5, marginTop: 6 }}>{record.company}</div>
+                <div style={{ fontSize: 12, color: '#475569' }}>{record.designation} • {record.country}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* SECTION 1: APPLICATION OVERVIEW DASHBOARD (11 REAL-TIME METRICS) */}
       <div className="my-apps-kpi-grid">
@@ -924,15 +1039,15 @@ export function MyApplicationsModule({
           {/* COMPLETE APPLICATION HISTORY TABLE */}
           <div className="table-card">
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table compact-table">
                 <thead>
                   <tr>
-                    <th>Company</th>
-                    <th>Position</th>
-                    <th>Country</th>
-                    <th>Salary</th>
-                    <th>Applied on</th>
-                    <th>Status</th>
+                    <th style={{ width: '22%' }}>Company</th>
+                    <th style={{ width: '20%' }}>Position</th>
+                    <th style={{ width: '15%' }}>Country</th>
+                    <th style={{ width: '17%' }}>Salary</th>
+                    <th style={{ width: '11%' }}>Applied on</th>
+                    <th style={{ width: '15%' }}>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -958,7 +1073,7 @@ export function MyApplicationsModule({
                         <div style={{ fontSize: 11.5, color: '#64748b' }}>{rec.location}</div>
                       </td>
                       <td>
-                        <strong>${rec.totalMonthlyUSD.toLocaleString()}/mo</strong>
+                        <strong>{formatNormalizedPay(rec.totalMonthlyUSD)}</strong>
                         <div style={{ fontSize: 11.5, color: '#475569' }}>
                           {rec.advertisedSalaryOriginal}
                         </div>
@@ -1097,6 +1212,76 @@ export function MyApplicationsModule({
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LOG NEW CUSTOM APPLICATION MODAL */}
+      {showAddModal && (
+        <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
+          <div className="drawer-panel" style={{ width: 'min(540px, 100vw)' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ fontSize: 19, fontWeight: 800 }}>Log New Vacancy / External Application</h2>
+              <button className="btn" onClick={() => setShowAddModal(false)}><X size={16} /></button>
+            </div>
+            <p style={{ margin: 0, fontSize: 13, color: '#475569' }}>
+              Add any new company opening found outside the pre-loaded list. Duplicate Company + Position records are
+              automatically prevented.
+            </p>
+            {customError && (
+              <div className="notice-banner" style={{ marginBottom: 0, background: '#ffe4e6', borderColor: '#fecdd3', color: '#9f1239' }}>
+                {customError}
+              </div>
+            )}
+            <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
+              <input className="input-box" placeholder="Company Name *" value={customForm.company} onChange={(e) => setCustomForm((p) => ({ ...p, company: e.target.value }))} />
+              <input className="input-box" placeholder="Exact Job Designation *" value={customForm.designation} onChange={(e) => setCustomForm((p) => ({ ...p, designation: e.target.value }))} />
+              <div className="search-controls">
+                <select className="select-box" value={customForm.market} onChange={(e) => setCustomForm((p) => ({ ...p, market: e.target.value as 'India' | 'Africa' }))}>
+                  <option value="Africa">Africa Market</option>
+                  <option value="India">India Market</option>
+                </select>
+                <input className="input-box" placeholder="Country (e.g. DRC, Zambia, India)" value={customForm.country} onChange={(e) => setCustomForm((p) => ({ ...p, country: e.target.value }))} />
+              </div>
+              <div className="search-controls">
+                <input className="input-box" placeholder="City / Site Location" value={customForm.location} onChange={(e) => setCustomForm((p) => ({ ...p, location: e.target.value }))} />
+                <input className="input-box" placeholder="Industry (e.g. Mining / EPC)" value={customForm.industry} onChange={(e) => setCustomForm((p) => ({ ...p, industry: e.target.value }))} />
+              </div>
+              <div className="search-controls">
+                <input className="input-box" placeholder="Advertised Salary (e.g. ₹22 LPA or $4,500/mo)" value={customForm.advertisedSalaryOriginal} onChange={(e) => setCustomForm((p) => ({ ...p, advertisedSalaryOriginal: e.target.value }))} />
+                <input type="number" className="input-box" placeholder="Normalized USD/mo" value={customForm.totalMonthlyUSD} onChange={(e) => setCustomForm((p) => ({ ...p, totalMonthlyUSD: Number(e.target.value) || 0 }))} />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input type="checkbox" checked={customForm.salaryDisclosed} onChange={(e) => setCustomForm((p) => ({ ...p, salaryDisclosed: e.target.checked }))} />
+                <span>Salary was explicitly disclosed in posting</span>
+              </label>
+              <input className="input-box" placeholder="Official Application URL" value={customForm.officialApplicationUrl} onChange={(e) => setCustomForm((p) => ({ ...p, officialApplicationUrl: e.target.value }))} />
+              <div className="search-controls">
+                <input className="input-box" placeholder="Deadline (e.g. Dec 31, 2026)" value={customForm.applicationDeadline} onChange={(e) => setCustomForm((p) => ({ ...p, applicationDeadline: e.target.value }))} />
+                <select className="select-box" value={customForm.status} onChange={(e) => setCustomForm((p) => ({ ...p, status: e.target.value as DetailedApplicationStatus }))}>
+                  {APPLICATION_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <input className="input-box" placeholder="Confirmation / Reference Number (if submitted)" value={customForm.referenceNumber} onChange={(e) => setCustomForm((p) => ({ ...p, referenceNumber: e.target.value }))} />
+              <textarea className="input-box" rows={3} placeholder="Notes & Remarks..." value={customForm.notesAndRemarks} onChange={(e) => setCustomForm((p) => ({ ...p, notesAndRemarks: e.target.value }))} />
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  const res = createCustomApplicationRecord(records, customForm);
+                  if (res.error) {
+                    setCustomError(res.error);
+                    return;
+                  }
+                  if (res.record) {
+                    onAddCustomRecord(res.record);
+                    setShowAddModal(false);
+                    setSelectedAppId(res.record.appId);
+                  }
+                }}
+              >
+                Save Application Record
+              </button>
             </div>
           </div>
         </div>

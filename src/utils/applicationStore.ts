@@ -385,3 +385,124 @@ export function computeDashboardStats(records: ApplicationRecord[]) {
     withdrawn: count((r) => r.status === 'Withdrawn'),
   };
 }
+
+export function createCustomApplicationRecord(
+  existingRecords: ApplicationRecord[],
+  input: {
+    company: string;
+    designation: string;
+    country: string;
+    market: 'India' | 'Africa';
+    location: string;
+    industry: string;
+    advertisedSalaryOriginal: string;
+    totalMonthlyUSD: number;
+    salaryDisclosed: boolean;
+    officialApplicationUrl: string;
+    applicationDeadline: string;
+    status: DetailedApplicationStatus;
+    referenceNumber: string;
+    notesAndRemarks: string;
+  }
+): { record?: ApplicationRecord; error?: string } {
+  const normComp = input.company.trim().toLowerCase();
+  const normDesig = input.designation.trim().toLowerCase();
+  if (!normComp || !normDesig) {
+    return { error: 'Company and Position are required.' };
+  }
+  const dup = existingRecords.find(
+    (r) => r.company.toLowerCase() === normComp && r.designation.toLowerCase() === normDesig
+  );
+  if (dup) {
+    return { error: `Duplicate vacancy prevented: ${dup.appId} already tracks ${dup.company} — ${dup.designation}.` };
+  }
+
+  const nextNum =
+    existingRecords.reduce((max, r) => {
+      const m = r.appId.match(/APP-2026-(\d+)/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, existingRecords.length) + 1;
+  const appId = `APP-2026-${String(nextNum).padStart(3, '0')}`;
+  const ts = nowTimestamp();
+  const isSub = isSubmittedOrBeyond(input.status);
+
+  const record: ApplicationRecord = {
+    appId,
+    jobId: `custom-${Date.now()}`,
+    company: input.company.trim(),
+    companyWebsite: input.officialApplicationUrl.trim() || 'https://www.linkedin.com/jobs',
+    country: input.country.trim() || (input.market === 'India' ? 'India' : 'DRC'),
+    market: input.market,
+    industry: input.industry.trim() || 'Industrial & Supply Chain',
+    companyOverview: 'Custom vacancy added directly by candidate/family.',
+    location: input.location.trim() || input.country.trim(),
+    designation: input.designation.trim(),
+    originalJobPostingUrl: input.officialApplicationUrl.trim() || '#',
+    jobDescription: input.notesAndRemarks.trim() || 'Custom tracked opening.',
+    advertisedSalaryOriginal: input.advertisedSalaryOriginal.trim() || 'Undisclosed',
+    salaryDisclosed: input.salaryDisclosed,
+    baseMonthlyUSD: Math.round(input.totalMonthlyUSD * 0.85),
+    allowancesMonthlyUSD: Math.round(input.totalMonthlyUSD * 0.15),
+    totalMonthlyUSD: input.totalMonthlyUSD || 0,
+    allowancesDetail: 'Added via custom vacancy logger',
+    employmentType: input.market === 'Africa' ? 'Expatriate / Regional Contract' : 'Full-Time Regular',
+    applicationDeadline: input.applicationDeadline.trim() || 'Open',
+
+    submissionDate: isSub ? ts.slice(0, 10) : '',
+    applicationMethod: 'Manual Portal / Direct Submission',
+    officialApplicationUrl: input.officialApplicationUrl.trim() || '#',
+    referenceNumber: input.referenceNumber.trim(),
+    confirmationEvidence: input.referenceNumber.trim() ? `Recorded Ref: ${input.referenceNumber.trim()}` : '',
+    submissionVerified: Boolean(input.referenceNumber.trim() && isSub),
+
+    resumeVersion: 'Custom Role-Tailored CV (v2.0)',
+    cvVersion: 'Supply-chain Manager & Procurement + Warehouse Manager Merged ATS v2.0',
+    coverLetterSubmitted: `Application for ${input.designation.trim()} at ${input.company.trim()} — Ashish Jitendra Ganatra (26+ Yrs India & Africa Supply Chain / Warehouse Leadership).`,
+    supportingDocuments: [
+      'Diploma in Mechanical Engineering (TEB Gujarat, Oct 2001 – 59.47%)',
+      'MES DRC Experience Summary (2018–2026)',
+    ],
+    documentVersionHistory: [
+      {
+        version: 'v2.0',
+        fileName: 'Merged_ATS_Resume_v2.pdf',
+        updatedAt: ts,
+        notes: 'Logged custom application.',
+      },
+    ],
+    questionnaireAnswers: [],
+
+    lastCommunicationDate: '',
+    recruiterContact: '',
+    responseReceived: false,
+    interviewDate: '',
+    interviewDetails: '',
+    nextFollowUpDate: '',
+    notesAndRemarks: input.notesAndRemarks.trim(),
+
+    status: input.status,
+    statusHistory: [
+      {
+        fromStatus: 'None',
+        toStatus: input.status,
+        changedAt: ts,
+        note: 'Custom application record added.',
+        verified: false,
+      },
+    ],
+    timeline: [
+      {
+        id: `${appId}-evt-1`,
+        type: 'Job discovered',
+        timestamp: ts,
+        title: `Logged Custom Opening (${input.status})`,
+        details: `${input.designation.trim()} at ${input.company.trim()} (${input.country.trim()}).`,
+        verified: false,
+      },
+    ],
+    discoveredAt: ts,
+    lastUpdatedAt: ts,
+  };
+
+  return { record };
+}
