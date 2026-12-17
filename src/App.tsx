@@ -47,7 +47,7 @@ type MainTab =
   | 'applications'
   | 'audit';
 
-type MarketQuickFilter = 'ALL' | 'INDIA' | 'AFRICA' | 'DRC' | 'EXPAT';
+type MarketQuickFilter = 'ALL' | 'CORE_SECTOR' | 'INDIA' | 'AFRICA' | 'DRC' | 'EXPAT';
 
 interface SavedApplicationState {
   status: ApplicationStatus;
@@ -131,6 +131,13 @@ export function App() {
 
   const filteredJobs = useMemo(() => {
     return JOB_OPPORTUNITIES.filter((job) => {
+      if (quickFilter === 'CORE_SECTOR') {
+        const coreHay = `${job.sector} ${job.designation} ${job.company}`.toLowerCase();
+        const isCore = /(mining|construction|civil|electrical|epc|cement|power|solar|energy|copper|zinc|mineral)/.test(
+          coreHay
+        );
+        if (!isCore) return false;
+      }
       if (quickFilter === 'INDIA' && job.market !== 'India') return false;
       if (quickFilter === 'AFRICA' && job.market !== 'Africa') return false;
       if (quickFilter === 'DRC' && !job.isDRC) return false;
@@ -361,6 +368,7 @@ export function App() {
                   {(
                     [
                       ['ALL', `All Markets (${JOB_OPPORTUNITIES.length})`],
+                      ['CORE_SECTOR', 'Mining, Construction & Electrical'],
                       ['INDIA', 'India Jobs'],
                       ['AFRICA', 'Africa Jobs'],
                       ['DRC', 'DRC Opportunities'],

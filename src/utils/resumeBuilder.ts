@@ -214,6 +214,97 @@ const ROLE_SKILL_BRIDGES: Record<string, { headline: string; bridgeSkills: strin
     focusSummary:
       '15 years in Gujarat heavy engineering PPIC/stores plus 11 years leading international machinery & electrical consumables warehousing.',
   },
+  'in-solex-live-vadodara': {
+    headline: 'Manager – Stores & Factory Inventory (Electrical & Solar Plant, Vadodara)',
+    bridgeSkills: [
+      'Electrical Consumables, Solar Modules & Production Stores',
+      'Material Receipt, Inspection, Preservation & Issuance',
+      'FIFO/LIFO Inventory Governance & Stock Auditing',
+      'Cross-Functional Production, Quality & Purchase Sync',
+      'ERP Transactions (Oracle E-Biz / MS NAV / Odoo / Tally)',
+      'Vadodara Permanent Resident (12–15 Yrs Target Match)',
+    ],
+    focusSummary:
+      '26+ years managing electrical consumables, manufacturing stores, and ISO-compliant engineering warehouses in Vadodara and international EPCM operations.',
+  },
+  'in-schneider-vadodara': {
+    headline: 'Deputy Manager – Stores (Electrical Switchgear & Automation Plant, Vadodara)',
+    bridgeSkills: [
+      'Electrical Switchgear, Motors & Consumables Control',
+      'Cross-ERP Readiness (Oracle E-Biz / MS NAV -> SAP MM/WM)',
+      'GRN, Binning, 5S Audits & Continuous Improvement',
+      'ISO 9001, Instrument Calibration & TPI Coordination',
+      'Vendor Evaluation & PPIC Material Synchronization',
+      'Vadodara Local Industrial Engineering Background',
+    ],
+    focusSummary:
+      'Vadodara-based Mechanical Engineer with 15 years in Gujarat industrial PPIC/stores and 7 years managing electrical consumables & mining project warehouses in the DRC.',
+  },
+  'in-godrej-epc-gujarat': {
+    headline: 'Stores In-Charge / Site Materials Lead — Energy & Civil EPC (Gujarat)',
+    bridgeSkills: [
+      'Civil Construction & Power/Energy EPC Site Stores',
+      'Asset & Material Control Across Multi-Site Depots',
+      'ERP Material Planning (Oracle E-Biz / MS NAV / ERP LN)',
+      'Import Container Unloading, GRN & Site Issue Control',
+      'Electrical & Mechanical Erection Consumables',
+      'Safety (HSE), Security & Physical Cycle-Count Audits',
+    ],
+    focusSummary:
+      'Directed government civil construction and electrical consumables project stores across DRC & India for Mining Engineering Services, plus 15 years Gujarat engineering PPIC.',
+  },
+  'in-epc-proc-surat': {
+    headline: 'Procurement Manager — Electrical Industrial EPC Projects (South Gujarat)',
+    bridgeSkills: [
+      'Electrical Industrial EPC & Civil Project Procurement',
+      'Strategic Sourcing, Commercial Negotiation & Cost Control',
+      'ABC Vendor Classification & Supplier Development',
+      'Purchase Order & Work-Under-Processing Governance',
+      'Import/Export Container & Expediting Logistics',
+      '10–20 Yrs Senior Gujarat & Africa EPC Track Record',
+    ],
+    focusSummary:
+      '26+ years leading strategic buying, vendor databases, and electrical/civil EPC procurement across Gujarat engineering plants and international projects.',
+  },
+  'in-ril-site-store-mh': {
+    headline: 'Site Store Manager — Power & Civil Construction Erection Site',
+    bridgeSkills: [
+      'Temporary Construction & Solar Erection Site Stores',
+      'Electrical Consumables, Cables & Heavy Hardware Control',
+      'Container Unloading, Receipt Inspection & Dispatch',
+      'Physical-to-ERP Reconciliation & Security SOPs',
+      'Local Site Purchasing & Vendor Coordination',
+      'HSE & Loss-Prevention Governance',
+    ],
+    focusSummary:
+      '7 years directing remote civil construction and electrical consumables site warehouses in the DRC plus 15 years Indian engineering store and PPIC leadership.',
+  },
+  'in-vashi-pune': {
+    headline: 'Warehouse Manager — Industrial Electricals, Switchgear & Motors (Pune)',
+    bridgeSkills: [
+      'Industrial Electricals, Switchgear, Motors & Cables',
+      'High-SKU Warehouse Operations, Dispatch & Invoicing',
+      'Cross-ERP & WMS/TMS Fluency (Oracle/NAV -> SAP)',
+      'FIFO/ABC Stock Control & Cycle-Count Audits',
+      'Team Leadership & Warehouse Layout Optimization',
+      'KPI Reporting & Safety Compliance',
+    ],
+    focusSummary:
+      '26+ years managing electrical consumables, electric motors, heavy engineering spares, and multi-branch distribution hubs across India and Africa.',
+  },
+  'in-clf-mining-singrauli': {
+    headline: 'Mining Store Manager — Heavy Earthmoving, Drilling & Electrical Spares',
+    bridgeSkills: [
+      '7 Yrs Direct Mining Project Storehouse Management (MES)',
+      'DTH Drilling Equipment, Diesel Engines & Heavy Spares',
+      'Electrical Consumables & Mining Site Maintenance Stock',
+      'Physical Cycle Counts & ERP Reconciliation',
+      'Equipment Inspection & Repair Work-Order Tracking',
+      '12–20 Yrs Senior Mining & Civil Store Leadership',
+    ],
+    focusSummary:
+      'Exact operational match: 7 years managing mining engineering and civil project warehouses (equipments, mechanical spares, electrical consumables) in the DRC Copperbelt.',
+  },
 };
 
 export function getSkillBridgeForJob(job: JobOpportunity) {
