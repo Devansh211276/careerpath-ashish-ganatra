@@ -65,6 +65,7 @@ export interface JobOpportunity {
   keyGapsAndMitigation: string;
   postingUrl: string;
   officialChannel: string;
+  hrEmail?: string;
   benefits: BenefitBreakdown;
   companyId: string;
   recommendedCV: string;
@@ -108,6 +109,8 @@ export const CANDIDATE_PROFILE = {
     'Odoo ERP',
     'Tactive ERP',
     'EPM Export Dispatch Tracking',
+    'Inventory & Material Tracking',
+    'Purchase / Work-Under-Processing',
     'MS Office (Excel & Word)',
     'AutoCAD 2000',
   ],
@@ -1047,6 +1050,7 @@ Ashish Jitendra Ganatra | [Candidate Email] | [Candidate Phone]`,
       'Direct mining warehouse + mechanical engineering synergy; apply directly to hzl.hr@vedanta.co.in with DRC mining spares CV.',
     postingUrl: 'https://www.hzlindia.com',
     officialChannel: 'HZL Official Portal & Direct HR (hzl.hr@vedanta.co.in)',
+    hrEmail: 'hzl.hr@vedanta.co.in',
     benefits: {
       housing: 'Company township accommodation or HRA (~$250/mo value)',
       food: 'Subsidized township/plant canteen',

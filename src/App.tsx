@@ -7,13 +7,19 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Download,
   ExternalLink,
   FileCheck2,
+  FileText,
   Globe2,
+  Mail,
   MapPin,
   Plane,
+  Printer,
   Search,
   ShieldCheck,
+  Sparkles,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -27,6 +33,11 @@ import {
   JOB_OPPORTUNITIES,
   type JobOpportunity,
 } from './data/careerData';
+import {
+  buildTailoredResumeText,
+  getSkillBridgeForJob,
+  type LocalContactInfo,
+} from './utils/resumeBuilder';
 
 type MainTab =
   | 'opportunities'
@@ -46,6 +57,7 @@ interface SavedApplicationState {
 }
 
 const STORAGE_KEY = 'careerpath_ashish_ganatra_v1';
+const CONTACT_KEY = 'careerpath_ashish_contact_v1';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('opportunities');
@@ -53,7 +65,17 @@ export function App() {
   const [classFilter, setClassFilter] = useState<'ALL' | BenchmarkClass>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedJob, setSelectedJob] = useState<JobOpportunity | null>(null);
+  const [drawerSection, setDrawerSection] = useState<'overview' | 'resume' | 'cover'>('overview');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [contactInfo, setContactInfo] = useState<LocalContactInfo>(() => {
+    try {
+      const raw = localStorage.getItem(CONTACT_KEY);
+      return raw ? JSON.parse(raw) : { phone: '', email: '' };
+    } catch {
+      return { phone: '', email: '' };
+    }
+  });
 
   const [appTracker, setAppTracker] = useState<Record<string, SavedApplicationState>>(() => {
     try {
@@ -71,6 +93,14 @@ export function App() {
       // Ignore storage quota issues
     }
   }, [appTracker]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CONTACT_KEY, JSON.stringify(contactInfo));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [contactInfo]);
 
   const getJobStatus = (job: JobOpportunity): ApplicationStatus => {
     return appTracker[job.id]?.status || job.defaultStatus;
@@ -136,10 +166,82 @@ export function App() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const personalizeCoverLetter = (letter: string) => {
+    const phone = contactInfo.phone.trim() || '[Candidate Phone]';
+    const email = contactInfo.email.trim() || '[Candidate Email]';
+    return letter
+      .replace(/\[Candidate Phone\]/g, phone)
+      .replace(/\[Candidate Email\]/g, email);
+  };
+
+  const printTailoredResume = (job: JobOpportunity) => {
+    const resumeText = buildTailoredResumeText(job, contactInfo);
+    const win = window.open('', '_blank', 'width=860,height=920');
+    if (!win) return;
+    const escaped = resumeText
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    win.document.write(`<!doctype html>
+<html>
+<head>
+  <title>CV - Ashish Ganatra - ${job.company} (${job.designation})</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 24px; line-height: 1.45; }
+    pre { white-space: pre-wrap; font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; margin: 0; }
+    .print-bar { margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; }
+    @media print { .print-bar { display: none; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <strong>Role-Tailored ATS Resume: ${job.designation} (${job.company})</strong>
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <pre>${escaped}</pre>
+</body>
+</html>`);
+    win.document.close();
+  };
+
+  const exportTrackerJson = () => {
+    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), appTracker }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `careerpath_tracker_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importTrackerJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (parsed?.appTracker) {
+          setAppTracker(parsed.appTracker);
+        }
+      } catch {
+        // Ignore invalid JSON
+      }
+    };
+    reader.readAsText(file);
+  };
+
   const statusBadgeClass = (status: ApplicationStatus) => {
     if (status === 'Submitted' || status === 'Interview Stage') return 'badge-status-submitted';
     if (status === 'Approved — Ready to Submit') return 'badge-status-approved';
     return 'badge-status-ready';
+  };
+
+  const openJobDrawer = (job: JobOpportunity, section: 'overview' | 'resume' | 'cover' = 'overview') => {
+    setSelectedJob(job);
+    setDrawerSection(section);
   };
 
   return (
@@ -188,7 +290,7 @@ export function App() {
               <div className="kpi-num">
                 {stats.submitted} / {stats.total}
               </div>
-              <div className="kpi-label">Submitted (Awaiting Approval to Apply)</div>
+              <div className="kpi-label">Submitted (Click Any Role for Resume + Apply)</div>
             </div>
           </div>
         </div>
@@ -225,13 +327,13 @@ export function App() {
             className={`nav-btn ${activeTab === 'applications' ? 'active' : ''}`}
             onClick={() => setActiveTab('applications')}
           >
-            <ClipboardCheck size={16} /> Application Tracking & Cover Letters
+            <ClipboardCheck size={16} /> Resume Customizer & Apply Queue
           </button>
           <button
             className={`nav-btn ${activeTab === 'audit' ? 'active' : ''}`}
             onClick={() => setActiveTab('audit')}
           >
-            <FileCheck2 size={16} /> Document Verification & Positioning
+            <FileCheck2 size={16} /> Document Verification & Skills
           </button>
         </div>
       </nav>
@@ -242,11 +344,11 @@ export function App() {
           <div className="notice-banner">
             <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
-              <strong>Authorization & Accuracy Notice:</strong> Per application governance rules,{' '}
-              <strong>no external applications have been auto-submitted without candidate approval</strong>. Every
-              opening below is verified with its official portal link, tailored CV variant, and customized cover letter
-              ready in <em>Pending Approval — Packet Ready</em> status. Note: Personal phone, DOB, and street address
-              are omitted from this public web view for privacy (included in local CV packets).
+              <strong>Ready-to-Apply Workspace:</strong> Every role includes a{' '}
+              <strong>Role-Tailored ATS Resume</strong> integrating all verified skills from your father&apos;s
+              resumes plus role-specific bridge keywords, alongside a customized cover letter and verified official
+              portal link. No external portals have been auto-submitted without login/approval. Personal contact details
+              entered below stay strictly inside your local browser (`localStorage`).
             </div>
           </div>
 
@@ -324,7 +426,7 @@ export function App() {
                       {filteredJobs.map((job) => {
                         const status = getJobStatus(job);
                         return (
-                          <tr key={job.id} onClick={() => setSelectedJob(job)}>
+                          <tr key={job.id} onClick={() => openJobDrawer(job, 'overview')}>
                             <td>
                               <span
                                 className={`badge ${
@@ -376,7 +478,7 @@ export function App() {
                             <td>
                               <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>
                               <div style={{ fontSize: 11, color: '#0369a1', marginTop: 4, fontWeight: 600 }}>
-                                Click to inspect &rarr;
+                                Open Resume &amp; Apply &rarr;
                               </div>
                             </td>
                           </tr>
@@ -424,7 +526,7 @@ export function App() {
                         className="bar-row"
                         key={job.id}
                         style={{ cursor: 'pointer' }}
-                        onClick={() => setSelectedJob(job)}
+                        onClick={() => openJobDrawer(job, 'overview')}
                       >
                         <div>
                           <div style={{ fontWeight: 700 }}>{job.company}</div>
@@ -540,7 +642,7 @@ export function App() {
                     <strong>Verify Official Corporate Email Domains:</strong> Ensure interview invites come from
                     verified corporate domains (e.g., <code>@fqml.com</code>, <code>@kamoacopper.com</code>,{' '}
                     <code>@glencore.cd</code>, <code>@epiroc.com</code>, <code>@vedanta.co.in</code>) — reject
-                    Gmail/Yahoo "offer letters".
+                    Gmail/Yahoo &quot;offer letters&quot;.
                   </li>
                   <li>
                     <strong>Never Travel on Tourist Visas to Work:</strong> In the DRC, Zambia, Tanzania, and Uganda,
@@ -548,7 +650,7 @@ export function App() {
                     / Employment Permit approval before mobilizing.
                   </li>
                   <li>
-                    <strong>Document Preparation Checklist:</strong> Keep Apostilled/Notarized TEB Diploma & SSC
+                    <strong>Document Preparation Checklist:</strong> Keep Apostilled/Notarized TEB Diploma &amp; SSC
                     certificates, Indian Police Clearance Certificate (PCC), Yellow Fever Certificate, and signed MES
                     experience letters ready.
                   </li>
@@ -568,23 +670,24 @@ export function App() {
                   <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 600, marginTop: 4 }}>{comp.hq}</div>
                   <div style={{ fontSize: 12.5, marginTop: 10, display: 'grid', gap: 6 }}>
                     <div>
-                      <strong>Operations & Projects:</strong> {comp.majorProjects} — {comp.miningIndustrialOps}
+                      <strong>Operations &amp; Projects:</strong> {comp.majorProjects} — {comp.miningIndustrialOps}
                     </div>
                     <div>
                       <strong>Customers:</strong> {comp.mainCustomers}
                     </div>
                     <div>
-                      <strong>India & Africa Footprint:</strong> {comp.indiaAfricaPresence}
+                      <strong>India &amp; Africa Footprint:</strong> {comp.indiaAfricaPresence}
                     </div>
                     <div>
-                      <strong>Expat & Indian Hiring:</strong> {comp.hiresExpatriates} |{' '}
+                      <strong>Expat &amp; Indian Hiring:</strong> {comp.hiresExpatriates} |{' '}
                       <em>Indian Nationals:</em> {comp.recruitsIndianNationals}
                     </div>
                     <div>
-                      <strong>Housing & Conditions:</strong> {comp.accommodationRelocation} ({comp.workplaceConditions})
+                      <strong>Housing &amp; Conditions:</strong> {comp.accommodationRelocation} (
+                      {comp.workplaceConditions})
                     </div>
                     <div>
-                      <strong>Safety & Stability:</strong> {comp.safetyStandards} • {comp.reputationStability}
+                      <strong>Safety &amp; Stability:</strong> {comp.safetyStandards} • {comp.reputationStability}
                     </div>
                     <div style={{ color: '#047857', fontWeight: 600 }}>
                       <strong>Legitimacy Check:</strong> {comp.recruitmentLegitimacy}
@@ -595,21 +698,62 @@ export function App() {
             </div>
           )}
 
-          {/* TAB 5: APPLICATION TRACKING & PACKETS */}
+          {/* TAB 5: RESUME CUSTOMIZER & APPLICATION QUEUE */}
           {activeTab === 'applications' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="card">
-                <h2 className="section-title">Application Approval Queue & Status Tracker</h2>
-                <p className="section-sub">
-                  Review each verified job packet, approve for submission, open the official career portal, copy the
-                  tailored cover letter, and record your confirmation reference ID. Changes save automatically in this
-                  browser.
-                </p>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    alignItems: 'center',
+                  }}
+                >
+                  <div>
+                    <h2 className="section-title">
+                      <Sparkles size={18} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+                      Role-Tailored ATS Resume Customizer &amp; Apply Queue
+                    </h2>
+                    <p className="section-sub" style={{ marginBottom: 0 }}>
+                      Enter contact details locally (stored only in your browser) to auto-fill every tailored CV &amp;
+                      cover letter before printing to PDF or submitting.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="btn" onClick={exportTrackerJson}>
+                      <Download size={14} /> Export Tracker JSON
+                    </button>
+                    <label className="btn" style={{ cursor: 'pointer' }}>
+                      <Upload size={14} /> Import Tracker JSON
+                      <input type="file" accept=".json" onChange={importTrackerJson} style={{ display: 'none' }} />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="search-controls" style={{ marginTop: 12 }}>
+                  <input
+                    className="input-box"
+                    style={{ maxWidth: 260 }}
+                    placeholder="Local Contact Phone (e.g. +243 ...)"
+                    value={contactInfo.phone}
+                    onChange={(e) => setContactInfo((p) => ({ ...p, phone: e.target.value }))}
+                  />
+                  <input
+                    className="input-box"
+                    style={{ maxWidth: 280 }}
+                    placeholder="Local Contact Email (e.g. ashly611@...)"
+                    value={contactInfo.email}
+                    onChange={(e) => setContactInfo((p) => ({ ...p, email: e.target.value }))}
+                  />
+                </div>
               </div>
 
               {JOB_OPPORTUNITIES.map((job) => {
                 const status = getJobStatus(job);
                 const saved = appTracker[job.id];
+                const bridge = getSkillBridgeForJob(job);
                 return (
                   <div className="card" key={job.id}>
                     <div
@@ -618,10 +762,10 @@ export function App() {
                         justifyContent: 'space-between',
                         flexWrap: 'wrap',
                         gap: 12,
-                        alignItems: 'center',
+                        alignItems: 'flex-start',
                       }}
                     >
-                      <div>
+                      <div style={{ maxWidth: 680 }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                           <span
                             className={`badge ${
@@ -638,12 +782,35 @@ export function App() {
                         <h3 style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>
                           {job.designation} — {job.company}
                         </h3>
-                        <div style={{ fontSize: 12.5, color: '#64748b' }}>
-                          {job.city}, {job.stateOrProvince} • Tailored CV: <code>{job.recommendedCV}</code>
+                        <div style={{ fontSize: 12.5, color: '#64748b', marginBottom: 8 }}>
+                          {job.city}, {job.stateOrProvince} • Tailored Base CV: <code>{job.recommendedCV}</code>
+                        </div>
+                        <div className="chip-row">
+                          <span style={{ fontSize: 11.5, fontWeight: 700, color: '#047857' }}>
+                            Integrated Role Skills:
+                          </span>
+                          {bridge.bridgeSkills.map((sk) => (
+                            <span key={sk} className="badge badge-A" style={{ fontWeight: 600 }}>
+                              {sk}
+                            </span>
+                          ))}
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn btn-primary" onClick={() => openJobDrawer(job, 'resume')}>
+                          <FileText size={14} /> Tailored ATS Resume
+                        </button>
+                        <button className="btn" onClick={() => printTailoredResume(job)}>
+                          <Printer size={14} /> Save/Print CV PDF
+                        </button>
+                        <button
+                          className="btn"
+                          onClick={() => copyText(personalizeCoverLetter(job.coverLetter), `cl-${job.id}`)}
+                        >
+                          <Copy size={14} />
+                          {copiedId === `cl-${job.id}` ? 'Cover Letter Copied!' : 'Copy Cover Letter'}
+                        </button>
                         <a
                           href={job.postingUrl}
                           target="_blank"
@@ -651,18 +818,19 @@ export function App() {
                           className="btn btn-accent"
                           style={{ textDecoration: 'none' }}
                         >
-                          Official Portal <ExternalLink size={14} />
+                          Apply on Portal <ExternalLink size={14} />
                         </a>
-                        <button
-                          className="btn"
-                          onClick={() => copyText(job.coverLetter, `cl-${job.id}`)}
-                        >
-                          <Copy size={14} />
-                          {copiedId === `cl-${job.id}` ? 'Cover Letter Copied!' : 'Copy Cover Letter'}
-                        </button>
-                        <button className="btn btn-primary" onClick={() => setSelectedJob(job)}>
-                          Full Intelligence Packet
-                        </button>
+                        {job.hrEmail && (
+                          <a
+                            href={`mailto:${job.hrEmail}?subject=${encodeURIComponent(
+                              `Application for ${job.designation} — Ashish Jitendra Ganatra (26+ Yrs Mining/Engineering Stores & SCM)`
+                            )}&body=${encodeURIComponent(personalizeCoverLetter(job.coverLetter))}`}
+                            className="btn"
+                            style={{ textDecoration: 'none' }}
+                          >
+                            <Mail size={14} /> Email HR
+                          </a>
+                        )}
                       </div>
                     </div>
 
@@ -724,9 +892,9 @@ export function App() {
           {activeTab === 'audit' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div className="card">
-                <h2 className="section-title">Document Verification & Positioning Audit</h2>
+                <h2 className="section-title">Document Verification &amp; Positioning Audit</h2>
                 <p className="section-sub">
-                  Cross-check of uploaded resumes & academic certificates against international positioning
+                  Cross-check of uploaded resumes &amp; academic certificates against international positioning
                   requirements.
                 </p>
                 <div className="grid-2">
@@ -751,7 +919,7 @@ export function App() {
               </div>
 
               <div className="card">
-                <h2 className="section-title">Skill Transferability & Functional Positioning</h2>
+                <h2 className="section-title">Skill Transferability &amp; Functional Positioning</h2>
                 <p className="section-sub">
                   Mapping 26+ years of DRC, Uganda, and India experience across target senior designations.
                 </p>
@@ -776,7 +944,7 @@ export function App() {
               </div>
 
               <div className="card">
-                <h2 className="section-title">Verified Credentials & ERP Stack</h2>
+                <h2 className="section-title">Verified Credentials &amp; ERP Stack</h2>
                 <div className="grid-2" style={{ marginTop: 10 }}>
                   <div>
                     <h4 style={{ fontSize: 14, marginBottom: 8 }}>Academic Qualifications (Verified)</h4>
@@ -796,7 +964,7 @@ export function App() {
                   </div>
 
                   <div>
-                    <h4 style={{ fontSize: 14, marginBottom: 8 }}>ERP & Operational Traceability Systems</h4>
+                    <h4 style={{ fontSize: 14, marginBottom: 8 }}>ERP &amp; Operational Traceability Systems</h4>
                     <div className="chip-row">
                       {CANDIDATE_PROFILE.erpStack.map((tool) => (
                         <span key={tool} className="badge badge-status-ready">
@@ -807,7 +975,7 @@ export function App() {
                     <p style={{ fontSize: 12.5, color: '#475569', marginTop: 12 }}>
                       <strong>Important Distinction:</strong> Experience with operational digital traceability and
                       EPM/ERP ledger reconciliation is positioned strictly as{' '}
-                      <em>supply-chain & storehouse operations governance</em>, never misrepresented as blockchain
+                      <em>supply-chain &amp; storehouse operations governance</em>, never misrepresented as blockchain
                       software engineering.
                     </p>
                   </div>
@@ -818,7 +986,7 @@ export function App() {
         </div>
       </main>
 
-      {/* JOB INTELLIGENCE DRAWER */}
+      {/* JOB INTELLIGENCE & RESUME DRAWER */}
       {selectedJob && (
         <div className="modal-backdrop" onClick={() => setSelectedJob(null)}>
           <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
@@ -847,121 +1015,187 @@ export function App() {
               </button>
             </div>
 
-            <div className="card" style={{ background: '#f8fafc' }}>
-              <h4 style={{ fontSize: 13.5, marginBottom: 8 }}>Total Compensation & Benefits Breakdown</h4>
-              <div style={{ fontSize: 13, display: 'grid', gap: 6 }}>
-                <div>
-                  <strong>Posted / Local Range:</strong> {selectedJob.salaryOriginalLabel}
+            {/* Drawer Inner Tabs */}
+            <div className="chip-row" style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: 10 }}>
+              <button
+                className={`chip ${drawerSection === 'overview' ? 'active' : ''}`}
+                onClick={() => setDrawerSection('overview')}
+              >
+                Compensation &amp; Company
+              </button>
+              <button
+                className={`chip ${drawerSection === 'resume' ? 'active' : ''}`}
+                onClick={() => setDrawerSection('resume')}
+              >
+                Tailored ATS Resume ({getSkillBridgeForJob(selectedJob).bridgeSkills.length} Skills Integrated)
+              </button>
+              <button
+                className={`chip ${drawerSection === 'cover' ? 'active' : ''}`}
+                onClick={() => setDrawerSection('cover')}
+              >
+                Tailored Cover Letter
+              </button>
+            </div>
+
+            {drawerSection === 'overview' && (
+              <>
+                <div className="card" style={{ background: '#f8fafc' }}>
+                  <h4 style={{ fontSize: 13.5, marginBottom: 8 }}>Total Compensation &amp; Benefits Breakdown</h4>
+                  <div style={{ fontSize: 13, display: 'grid', gap: 6 }}>
+                    <div>
+                      <strong>Posted / Local Range:</strong> {selectedJob.salaryOriginalLabel}
+                    </div>
+                    <div>
+                      <strong>USD Monthly Estimate:</strong> ${selectedJob.baseMonthlyUSD.toLocaleString()} base + $
+                      {selectedJob.allowancesMonthlyUSD.toLocaleString()} allowances ={' '}
+                      <strong>
+                        ${selectedJob.totalMonthlyUSD.toLocaleString()}/mo ($
+                        {selectedJob.annualTotalUSD.toLocaleString()}/yr)
+                      </strong>
+                    </div>
+                    <div>
+                      <strong>Benchmark Rationale:</strong> {selectedJob.benchmarkReason}
+                    </div>
+                    <hr style={{ border: 0, borderTop: '1px solid #e2e8f0', margin: '4px 0' }} />
+                    <div>
+                      <strong>Housing:</strong> {selectedJob.benefits.housing}
+                    </div>
+                    <div>
+                      <strong>Food / Mess:</strong> {selectedJob.benefits.food}
+                    </div>
+                    <div>
+                      <strong>Transport:</strong> {selectedJob.benefits.transport}
+                    </div>
+                    <div>
+                      <strong>Other Grants / Bonus:</strong> {selectedJob.benefits.otherGrants}
+                    </div>
+                    <div>
+                      <strong>Medical:</strong> {selectedJob.benefits.medical}
+                    </div>
+                    <div>
+                      <strong>Flights / Home Leave:</strong> {selectedJob.benefits.flightsHomeLeave}
+                    </div>
+                    <div>
+                      <strong>Relocation &amp; Visa:</strong> {selectedJob.benefits.relocation} |{' '}
+                      {selectedJob.benefits.visaSupport}
+                    </div>
+                    <div>
+                      <strong>Tax Treatment &amp; Net Est.:</strong> {selectedJob.benefits.taxTreatment} &rarr;{' '}
+                      <strong>{selectedJob.benefits.netEstimatedUSD}</strong>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <strong>USD Monthly Estimate:</strong> ${selectedJob.baseMonthlyUSD.toLocaleString()} base + $
-                  {selectedJob.allowancesMonthlyUSD.toLocaleString()} allowances ={' '}
-                  <strong>
-                    ${selectedJob.totalMonthlyUSD.toLocaleString()}/mo (${selectedJob.annualTotalUSD.toLocaleString()}
-                    /yr)
+
+                <div className="card">
+                  <h4 style={{ fontSize: 13.5, marginBottom: 6 }}>Eligibility, Gaps &amp; Strategy</h4>
+                  <div style={{ fontSize: 13, display: 'grid', gap: 6 }}>
+                    <div>
+                      <strong>Expat Eligibility:</strong> {selectedJob.expatEligibility}
+                    </div>
+                    <div>
+                      <strong>Visa Requirements:</strong> {selectedJob.visaRequirements}
+                    </div>
+                    <div>
+                      <strong>Positioning &amp; Mitigation:</strong> {selectedJob.keyGapsAndMitigation}
+                    </div>
+                  </div>
+                </div>
+
+                {COMPANIES[selectedJob.companyId] && (
+                  <div className="card">
+                    <h4 style={{ fontSize: 13.5, marginBottom: 6 }}>
+                      Company Intelligence: {COMPANIES[selectedJob.companyId].name}
+                    </h4>
+                    <div style={{ fontSize: 12.5, display: 'grid', gap: 5, color: '#334155' }}>
+                      <div>
+                        <strong>HQ:</strong> {COMPANIES[selectedJob.companyId].hq}
+                      </div>
+                      <div>
+                        <strong>Major Projects:</strong> {COMPANIES[selectedJob.companyId].majorProjects}
+                      </div>
+                      <div>
+                        <strong>Customers:</strong> {COMPANIES[selectedJob.companyId].mainCustomers}
+                      </div>
+                      <div>
+                        <strong>Indian National Hiring:</strong>{' '}
+                        {COMPANIES[selectedJob.companyId].recruitsIndianNationals}
+                      </div>
+                      <div>
+                        <strong>Safety &amp; Stability:</strong> {COMPANIES[selectedJob.companyId].safetyStandards} •{' '}
+                        {COMPANIES[selectedJob.companyId].reputationStability}
+                      </div>
+                      <div style={{ color: '#047857', fontWeight: 600 }}>
+                        <CheckCircle2 size={13} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
+                        {COMPANIES[selectedJob.companyId].recruitmentLegitimacy}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {drawerSection === 'resume' && (
+              <div>
+                <div className="card" style={{ marginBottom: 12, background: '#f0fdf4', borderColor: '#bbf7d0' }}>
+                  <strong style={{ fontSize: 13, color: '#065f46' }}>
+                    Role-Matched Skills Integrated Into This Resume:
                   </strong>
+                  <div className="chip-row" style={{ marginTop: 8 }}>
+                    {getSkillBridgeForJob(selectedJob).bridgeSkills.map((sk) => (
+                      <span key={sk} className="badge badge-A">
+                        {sk}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div>
-                  <strong>Benchmark Rationale:</strong> {selectedJob.benchmarkReason}
-                </div>
-                <hr style={{ border: 0, borderTop: '1px solid #e2e8f0', margin: '4px 0' }} />
-                <div>
-                  <strong>Housing:</strong> {selectedJob.benefits.housing}
-                </div>
-                <div>
-                  <strong>Food / Mess:</strong> {selectedJob.benefits.food}
-                </div>
-                <div>
-                  <strong>Transport:</strong> {selectedJob.benefits.transport}
-                </div>
-                <div>
-                  <strong>Other Grants / Bonus:</strong> {selectedJob.benefits.otherGrants}
-                </div>
-                <div>
-                  <strong>Medical:</strong> {selectedJob.benefits.medical}
-                </div>
-                <div>
-                  <strong>Flights / Home Leave:</strong> {selectedJob.benefits.flightsHomeLeave}
-                </div>
-                <div>
-                  <strong>Relocation & Visa:</strong> {selectedJob.benefits.relocation} |{' '}
-                  {selectedJob.benefits.visaSupport}
-                </div>
-                <div>
-                  <strong>Tax Treatment & Net Est.:</strong> {selectedJob.benefits.taxTreatment} &rarr;{' '}
-                  <strong>{selectedJob.benefits.netEstimatedUSD}</strong>
-                </div>
-              </div>
-            </div>
 
-            <div className="card">
-              <h4 style={{ fontSize: 13.5, marginBottom: 6 }}>Eligibility, Gaps & Strategy</h4>
-              <div style={{ fontSize: 13, display: 'grid', gap: 6 }}>
-                <div>
-                  <strong>Expat Eligibility:</strong> {selectedJob.expatEligibility}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() =>
+                      copyText(buildTailoredResumeText(selectedJob, contactInfo), `res-${selectedJob.id}`)
+                    }
+                  >
+                    <Copy size={14} />
+                    {copiedId === `res-${selectedJob.id}` ? 'Tailored Resume Copied!' : 'Copy Tailored Resume'}
+                  </button>
+                  <button className="btn" onClick={() => printTailoredResume(selectedJob)}>
+                    <Printer size={14} /> Print / Save as PDF
+                  </button>
                 </div>
-                <div>
-                  <strong>Visa Requirements:</strong> {selectedJob.visaRequirements}
-                </div>
-                <div>
-                  <strong>Positioning & Mitigation:</strong> {selectedJob.keyGapsAndMitigation}
-                </div>
-              </div>
-            </div>
 
-            {COMPANIES[selectedJob.companyId] && (
-              <div className="card">
-                <h4 style={{ fontSize: 13.5, marginBottom: 6 }}>
-                  Company Intelligence: {COMPANIES[selectedJob.companyId].name}
-                </h4>
-                <div style={{ fontSize: 12.5, display: 'grid', gap: 5, color: '#334155' }}>
-                  <div>
-                    <strong>HQ:</strong> {COMPANIES[selectedJob.companyId].hq}
-                  </div>
-                  <div>
-                    <strong>Major Projects:</strong> {COMPANIES[selectedJob.companyId].majorProjects}
-                  </div>
-                  <div>
-                    <strong>Customers:</strong> {COMPANIES[selectedJob.companyId].mainCustomers}
-                  </div>
-                  <div>
-                    <strong>Indian National Hiring:</strong>{' '}
-                    {COMPANIES[selectedJob.companyId].recruitsIndianNationals}
-                  </div>
-                  <div>
-                    <strong>Safety & Stability:</strong> {COMPANIES[selectedJob.companyId].safetyStandards} •{' '}
-                    {COMPANIES[selectedJob.companyId].reputationStability}
-                  </div>
-                  <div style={{ color: '#047857', fontWeight: 600 }}>
-                    <CheckCircle2 size={13} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
-                    {COMPANIES[selectedJob.companyId].recruitmentLegitimacy}
-                  </div>
+                <div className="cover-letter-box" style={{ fontSize: 12.2 }}>
+                  {buildTailoredResumeText(selectedJob, contactInfo)}
                 </div>
               </div>
             )}
 
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 8,
-                }}
-              >
-                <h4 style={{ fontSize: 14 }}>
-                  Tailored Cover Letter (Pair with <code>{selectedJob.recommendedCV}</code>)
-                </h4>
-                <button
-                  className="btn"
-                  onClick={() => copyText(selectedJob.coverLetter, `drawer-${selectedJob.id}`)}
+            {drawerSection === 'cover' && (
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  }}
                 >
-                  <Copy size={14} />
-                  {copiedId === `drawer-${selectedJob.id}` ? 'Copied!' : 'Copy Letter'}
-                </button>
+                  <h4 style={{ fontSize: 14 }}>
+                    Tailored Cover Letter (Pair with <code>{selectedJob.recommendedCV}</code>)
+                  </h4>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      copyText(personalizeCoverLetter(selectedJob.coverLetter), `drawer-${selectedJob.id}`)
+                    }
+                  >
+                    <Copy size={14} />
+                    {copiedId === `drawer-${selectedJob.id}` ? 'Copied!' : 'Copy Letter'}
+                  </button>
+                </div>
+                <div className="cover-letter-box">{personalizeCoverLetter(selectedJob.coverLetter)}</div>
               </div>
-              <div className="cover-letter-box">{selectedJob.coverLetter}</div>
-            </div>
+            )}
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingBottom: 12 }}>
               <a
@@ -973,6 +1207,17 @@ export function App() {
               >
                 Open Official Channel ({selectedJob.officialChannel}) <ExternalLink size={14} />
               </a>
+              {selectedJob.hrEmail && (
+                <a
+                  href={`mailto:${selectedJob.hrEmail}?subject=${encodeURIComponent(
+                    `Application for ${selectedJob.designation} — Ashish Jitendra Ganatra`
+                  )}&body=${encodeURIComponent(personalizeCoverLetter(selectedJob.coverLetter))}`}
+                  className="btn"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <Mail size={14} /> Email {selectedJob.hrEmail}
+                </a>
+              )}
               <button
                 className="btn btn-primary"
                 onClick={() =>
@@ -991,7 +1236,10 @@ export function App() {
       )}
 
       <footer className="footer">
-        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <div
+          className="container"
+          style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}
+        >
           <span>
             CareerPath International Portal • Prepared for Ashish Jitendra Ganatra • FX Baseline:{' '}
             {EXCHANGE_RATES_DEC_2026.asOfDate}
